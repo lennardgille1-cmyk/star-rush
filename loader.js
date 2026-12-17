@@ -1,7 +1,7 @@
 /* NEBULA Universal Loader
- * iPhone/iPad: Safari Shortcut -> "Run JavaScript on Webpage" -> paste this file.
- * Desktop: run this file in the browser's DevTools console on the target page.
- * Android: use a browser with a JavaScript console or a bookmarklet manager.
+ * iPhone/iPad: Apple Shortcuts -> Run JavaScript on Webpage.
+ * Desktop: run in the developer console on a page you own or may test.
+ * Android: use a browser with a JavaScript console or bookmarklet runner.
  */
 (async function NEBULA_LOADER() {
   "use strict";
@@ -19,7 +19,7 @@
     if (!response.ok) throw new Error("GitHub returned HTTP " + response.status);
     const text = await response.text();
     if (!text.trim().startsWith("javascript:")) {
-      throw new Error("Downloaded file is not a NEBULA bookmarklet bundle.");
+      throw new Error("Downloaded file is not a NEBULA bundle.");
     }
     const code = text.trim().replace(/^javascript:\s*/, "");
     (0, eval)(code);

@@ -124,6 +124,7 @@ input[type=range]{padding:0;border:0;background:none;width:100%;accent-color:#e5
 .gfr{position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:#000;pointer-events:auto}
 #hl{position:absolute;pointer-events:none;border:2px solid #e5e5e7;background:rgba(255,255,255,.12);border-radius:4px;opacity:0;transition:opacity .3s}#hl.on{opacity:1}
 #inv{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none}
+.game-nav{padding:0 10px 8px;overflow:hidden}.game-nav .seg{width:100%;overflow-x:auto;scrollbar-width:none;display:flex;gap:3px;white-space:nowrap}.game-nav .seg::-webkit-scrollbar{display:none}.game-nav .seg b{flex:0 0 auto;padding:7px 11px;font-size:11.5px}.gstat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 10px}.gcard{min-width:0;padding:10px;border:1px solid var(--bd);border-radius:12px;background:rgba(255,255,255,.045)}.gcard b{display:block;color:#fff;font-size:19px;overflow-wrap:anywhere}.gcard span{display:block;color:var(--mu);font-size:10.5px;margin-top:3px}.ghead{padding:8px 10px 2px;color:#fff;font-weight:700;font-size:13px}.gline{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.05);min-width:0}.gline .grow{flex:1;min-width:0;overflow-wrap:anywhere}.gline .gval{color:#fff;font-family:ui-monospace,Menlo,monospace;font-size:11px;overflow-wrap:anywhere}.gmuted{color:var(--mu);font-size:11px;line-height:1.5;padding:8px 10px}.gbar{height:6px;border-radius:8px;background:rgba(255,255,255,.09);overflow:hidden;margin-top:6px}.gbar i{display:block;height:100%;background:#9db4cf;border-radius:8px}@media(max-width:420px){.gstat{gap:6px;padding:6px}.gcard{padding:8px}.gcard b{font-size:17px}.gline{gap:6px;padding:7px 8px}}
 </style>
 <div id="inv"></div><div id="hl"></div>
 <div class="dock" id="dock">
@@ -163,7 +164,7 @@ input[type=range]{padding:0;border:0;background:none;width:100%;accent-color:#e5
 <div class="list" id="sOut"></div>
 </section>
 <section data-p="game">
-<div class="sub"><div class="seg" id="gg"><b data-g="speed" class="on">Speed</b><b data-g="scan">Suche</b><b data-g="watch">Watch</b><b data-g="patch">Patch</b></div></div>
+<div class="sub game-nav"><div class="seg" id="gg"><b data-g="overview" class="on">Overview</b><b data-g="scan">Scanner</b><b data-g="vars">Variables</b><b data-g="watch">Watch</b><b data-g="scripts">Scripts</b><b data-g="profiler">Profiler</b><b data-g="scene">Scene</b><b data-g="speed">Speed</b><b data-g="patch">Patch</b></div></div>
 <div class="list" id="gOut"></div>
 </section>
 </div>
@@ -492,10 +493,56 @@ userGlobals().forEach(g=>{if(n>=LIM)return;const v=read(g);add(g,v);if(v&&((type
 return out;
 }
 
-let gsub='speed';const SC={res:[]};
+let gsub='overview';const SC={res:[]};
 sh.querySelectorAll('#gg b').forEach(b=>b.onclick=()=>{sh.querySelectorAll('#gg b').forEach(x=>x.classList.toggle('on',x===b));gsub=b.dataset.g;drawGame();});
-function drawGame(){const o=$('#gOut');o.innerHTML='';({speed:gSpeed,scan:gScan,watch:gWatch,patch:gPatch})[gsub](o);}
+function drawGame(){const o=$('#gOut');o.innerHTML='';({overview:gOverview,scan:gScan,vars:gVars,watch:gWatch,scripts:gScripts,profiler:gProfiler,scene:gScene,speed:gSpeed,patch:gPatch})[gsub](o);}
 const tgtTxt=()=>TW===window?'Seite':'Spiel-Fenster';
+
+function gCard(label,value,detail){return el('div',{class:'gcard'},el('b',{text:String(value)}),el('span',{text:label+(detail?' · '+detail:'')}));}
+function gOverview(o){
+ const names=userGlobals();let objects=0,functions=0,primitives=0;
+ names.forEach(n=>{const v=read(n);if(typeof v==='function')functions++;else if(v&&typeof v==='object')objects++;else primitives++;});
+ const T0=TX(),mem=performance&&performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576)+' MB':'n/a';
+ o.append(el('div',{class:'ghead',text:'NEBULA Game Inspector'}),el('div',{class:'gmuted',text:'Read-only Übersicht des aktuellen Seiten-/Spielkontexts. Nutze die Module unten, um eigene oder freigegebene Testspiele zu untersuchen.'}),
+ el('div',{class:'gstat'},gCard('Ziel',tgtTxt()),gCard('Globale Namen',names.length),gCard('Objekte',objects),gCard('Funktionen',functions),gCard('Primitive',primitives),gCard('JS Heap',mem)),
+ el('div',{class:'ghead',text:'Schnellzugriff'}),el('div',{class:'ca',style:'padding:4px 10px 12px'},[['Scanner','scan'],['Variables','vars'],['Profiler','profiler'],['Scene','scene'],['Scripts','scripts']].map(x=>el('button',{class:'pill',text:x[0],onclick:()=>{gsub=x[1];drawGame();}}))),
+ el('div',{class:'gmuted',text:'Speed-Hook: '+(T0?'aktiv · ×'+Number(T0.k||1).toFixed(2):'nicht aktiv')+' · Watchlist: '+watches.length+' · Patch-Regeln: '+rules.length}));
+}
+function gVars(o){
+ const q=el('input',{placeholder:'Globale Variable filtern…',autocapitalize:'off',autocorrect:'off'}),list=el('div');
+ const render=()=>{list.innerHTML='';let ns=userGlobals().filter(n=>!q.value||n.toLowerCase().includes(q.value.toLowerCase()));
+ ns.slice(0,250).forEach(n=>{const v=read(n),type=v===null?'null':Array.isArray(v)?'Array':v instanceof Map?'Map':v instanceof Set?'Set':typeof v;
+ list.append(el('div',{class:'gline'},el('span',{class:'grow',text:n}),el('span',{class:'bdg no',text:type}),el('span',{class:'gval',text:shortV(v)}),el('button',{class:'pill',text:'Watch',onclick:()=>{addWatch(n);toast('Zur Watchlist hinzugefügt');}})));});
+ if(!ns.length)list.append(el('div',{class:'gmuted',text:'Keine passenden Variablen gefunden.'}));
+ if(ns.length>250)list.append(el('div',{class:'gmuted',text:'Anzeige auf 250 Variablen begrenzt.'}));};
+ q.oninput=render;o.append(el('div',{class:'sub'},q,el('button',{class:'pill',text:'↻',onclick:render})),list);render();
+}
+function gScripts(o){
+ const items=all();o.append(el('div',{class:'gmuted',text:items.length+' gespeicherte Userscripts · Scripts aus dem Scripts-Haupttab werden hier angezeigt.'}));
+ if(!items.length){o.append(el('div',{class:'gmuted',text:'Noch keine Scripts gespeichert. Öffne den Scripts-Haupttab und tippe auf „Neu“.'}));return;}
+ items.forEach(s=>o.append(el('div',{class:'gline'},el('span',{class:'grow',text:(s.name||s.code.match(/@name\s+(.+)/)?.[1]||'Untitled Script')}),el('span',{class:'bdg '+(s.on?'ok':'no'),text:s.on?'ON':'OFF'}),el('button',{class:'pill',text:'Run',onclick:()=>runScript(s,true)}))));
+ o.append(el('div',{class:'ca',style:'padding:8px 10px'},el('button',{class:'pill pri',text:'Scripts verwalten',onclick:()=>show('scripts')})));
+}
+let profSamples=[],profLast=0,profFrames=0,profFps=0,profFrameMs=0,profRaf=0,profActive=false,profUiUpdate=null,profUiLast=0;
+function profilerTick(t){if(!profActive)return;if(profLast){const dt=t-profLast;profFrames++;if(dt>0){profFrameMs=profFrameMs?profFrameMs*.9+dt*.1:dt;profSamples.push(dt);if(profSamples.length>90)profSamples.shift();profFps=1000/(profSamples.reduce((a,b)=>a+b,0)/profSamples.length);}}profLast=t;if(profUiUpdate&&t-profUiLast>450){profUiLast=t;profUiUpdate();}profRaf=TW.requestAnimationFrame?TW.requestAnimationFrame(profilerTick):requestAnimationFrame(profilerTick);}
+function gProfiler(o){
+ const fps=el('b',{text:profFps.toFixed(1)}),frame=el('b',{text:profFrameMs.toFixed(1)+' ms'}),heap=el('b',{text:performance&&performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576)+' MB':'Nicht verfügbar'}),tasks=el('b',{text:'–'});
+ const bars=el('div',{class:'gstat'},el('div',{class:'gcard'},fps,el('span',{text:'FPS (geschätzt)'})),el('div',{class:'gcard'},frame,el('span',{text:'Frame-Time'})),el('div',{class:'gcard'},heap,el('span',{text:'JS Heap'})),el('div',{class:'gcard'},tasks,el('span',{text:'Long Tasks'})));
+ let longCount=0,obs=null;try{if(TW.PerformanceObserver){obs=new TW.PerformanceObserver(l=>{longCount+=l.getEntries().length;tasks.textContent=String(longCount);});obs.observe({type:'longtask',buffered:true});}}catch(e){}
+ const update=()=>{fps.textContent=profFps.toFixed(1);frame.textContent=profFrameMs.toFixed(1)+' ms';if(TW.performance&&TW.performance.memory)heap.textContent=Math.round(TW.performance.memory.usedJSHeapSize/1048576)+' MB';};
+ const btn=el('button',{class:'pill pri',text:profActive?'Messung läuft':'Messung starten',onclick:()=>{profActive=!profActive;if(profActive){profLast=0;profSamples=[];profFrames=0;profilerTick(performance.now());btn.textContent='Messung stoppen';}else{try{(TW.cancelAnimationFrame||cancelAnimationFrame)(profRaf);}catch(e){}btn.textContent='Messung starten';}}});
+ profUiUpdate=update;
+ o.append(bars,el('div',{class:'sub'},btn,el('button',{class:'pill',text:'Zurücksetzen',onclick:()=>{profSamples=[];profFrames=0;profFps=0;profFrameMs=0;update();}})),el('div',{class:'gmuted',text:'Die Messung ist eine Näherung im Browser-Tab. Heap-Daten und Long Tasks sind abhängig vom Browser. Messung stoppen, wenn du den Profiler nicht brauchst.'}));
+}
+function gScene(o){
+ const d=TW.document||document,allEls=[...d.querySelectorAll('*')],canv=[...d.querySelectorAll('canvas')],imgs=[...d.images],scripts=[...d.scripts],iframes=[...d.querySelectorAll('iframe')];
+ const rows=[['DOM-Elemente',allEls.length],['Canvas',canv.length],['Bilder',imgs.length],['Scripts',scripts.length],['iFrames',iframes.length],['Stylesheets',d.styleSheets.length],['Event Listener','Browserabhängig']];
+ o.append(el('div',{class:'gstat'},...rows.slice(0,6).map(x=>gCard(x[0],x[1]))),el('div',{class:'ghead',text:'Canvas-Übersicht'}));
+ canv.slice(0,40).forEach((c,i)=>o.append(el('div',{class:'gline'},el('span',{class:'grow',text:'#'+i+' '+(c.id||'canvas')}),el('span',{class:'gval',text:(c.width||0)+' × '+(c.height||0)}))));
+ if(!canv.length)o.append(el('div',{class:'gmuted',text:'Keine Canvas-Elemente gefunden.'}));
+ o.append(el('div',{class:'ghead',text:'Ressourcen'}));
+ [...scripts].slice(0,40).forEach((sc,i)=>o.append(el('div',{class:'gline'},el('span',{class:'grow',text:sc.src||'Inline Script '+(i+1)}),el('span',{class:'bdg no',text:sc.src?'extern':'inline'}))));
+}
 
 function gSpeed(o){const T0=TX(),k=T0?T0.k:1,f=T0&&T0.f||1;
 const lab=el('div',{style:'font-size:24px;font-weight:700;color:#fff;margin:4px 0 8px',text:'× '+(+k.toFixed(2))});
@@ -592,14 +639,14 @@ el('div',{class:'muted pad',style:'line-height:1.5',text:'Neustart startet das S
 /* ── Lifecycle ── */
 function destroy(){
 if(gframe){location.reload();return;}
-clearInterval(wT);clearInterval(gT);
+clearInterval(wT);clearInterval(gT);profActive=false;profUiUpdate=null;try{(TW.cancelAnimationFrame||cancelAnimationFrame)(profRaf);}catch(e){}
 clearInterval(fitT);removeEventListener('scroll',fit);removeEventListener('resize',fit);removeEventListener('orientationchange',fit);if(vv){vv.removeEventListener('resize',fit);vv.removeEventListener('scroll',fit);}removeEventListener('error',onErr);removeEventListener('unhandledrejection',onRej);document.removeEventListener('click',onPick,true);
 for(const k in oc)console[k]=oc[k];window.fetch=of;XMLHttpRequest.prototype.open=xo;XMLHttpRequest.prototype.send=xs;
 mo.disconnect();host.remove();delete window.__nbx;delete window.NBX;}
 $('#bX').onclick=destroy;
 window.__nbx={toggle:()=>setVis(!vis),destroy,logs,nets,speed:setSpeed,frames:setFrames,get:read,set:setPath,watch:addWatch,find:(v)=>scan(x=>eq(x,v)),eval:GE,target:()=>TW,patch:patchRun};window.NBX=window.__nbx;
 
-addLog('inf','NEBULA v7 bereit · '+location.host);
+addLog('inf','NEBULA v8 bereit · '+location.host);
 drawLog();badge();
 loadRemote().then(runAuto).then(n=>{if(n)toast(n+' Userscript(s) gestartet');});
 if(ls.g('nbx_min')==='1')setVis(false);
