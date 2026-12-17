@@ -1,5 +1,5 @@
 javascript:(function(){
-if(window.__nbx){window.__nbx.toggle();completion(null);return;}
+if(window.__nbx){window.__nbx.toggle();if(typeof completion==="function")completion(null);return;}
 const RAW=window.__nbxT||{};
 const _st=RAW.st||window.setTimeout.bind(window),_si=RAW.si||window.setInterval.bind(window),_raf=RAW.raf||window.requestAnimationFrame.bind(window);
 let TW=window;const GE=s=>TW.eval(s);
@@ -650,5 +650,5 @@ addLog('inf','NEBULA v8 bereit · '+location.host);
 drawLog();badge();
 loadRemote().then(runAuto).then(n=>{if(n)toast(n+' Userscript(s) gestartet');});
 if(ls.g('nbx_min')==='1')setVis(false);
-completion(null);
+if(typeof completion==="function")completion(null);
 })();
